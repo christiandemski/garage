@@ -20,6 +20,14 @@ return [
         'path'     => __DIR__ . '/data/garage.sqlite',
     ],
 
+    // Ablage für Uploads, Sicherungen, Sessions und Logs. Empfohlen: außerhalb des Webroots,
+    // z. B. dirname(__DIR__) . '/garage-data' (neben httpdocs) – dann ist sie nie per URL erreichbar.
+    // Beim Umzug den bisherigen Inhalt von data/ dorthin verschieben.
+    'data_dir' => __DIR__ . '/data',
+
+    // Einmaliger Schlüssel für das erste (Admin-)Konto – wird bei der Registrierung abgefragt
+    'setup_key' => 'bitte-lange-zufaellige-zeichenkette',
+
     // E-Mail-Versand (PHP mail() – funktioniert auf Netcup-Webhosting)
     'mail_from'      => 'garage@example.de',
     'mail_from_name' => 'Garage',

@@ -66,6 +66,10 @@ case 'register':
         redirect(url('login'));
     }
     $first = (int)val('SELECT COUNT(*) FROM users') === 0;
+    if ($first && !setup_key()) {
+        auth_card('Garage einrichten', 'Bitte zuerst in der <code>config.php</code> einen <code>setup_key</code> eintragen (mindestens 16 zufällige Zeichen). Damit wird das erste Konto angelegt.', '');
+        exit;
+    }
     $d = ['name' => '', 'email' => ''];
     if (is_post()) {
         csrf_check();
@@ -73,7 +77,12 @@ case 'register':
         $d['email'] = mb_strtolower(trim((string)($_POST['email'] ?? '')));
         $pw = (string)($_POST['password'] ?? '');
         $err = null;
-        if (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $err = 'Bitte gib eine gültige E-Mail-Adresse an.';
+        if ($first && too_many_attempts()) $err = 'Zu viele Versuche. Bitte warte ein paar Minuten.';
+        elseif ($first && !hash_equals((string)setup_key(), (string)($_POST['setup_key'] ?? ''))) {
+            record_attempt();
+            $err = 'Der Einrichtungsschlüssel stimmt nicht.';
+        }
+        elseif (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $err = 'Bitte gib eine gültige E-Mail-Adresse an.';
         elseif ($p = password_problem($pw)) $err = $p;
         elseif ($pw !== (string)($_POST['password2'] ?? '')) $err = 'Die Passwörter stimmen nicht überein.';
         elseif (val('SELECT id FROM users WHERE email = ?', [$d['email']])) $err = 'Für diese E-Mail-Adresse gibt es schon ein Konto.';
@@ -100,6 +109,7 @@ case 'register':
         }
     }
     $body = form_open(url('register'))
+        . ($first ? f_text('setup_key', 'Einrichtungsschlüssel', '', ['type' => 'password', 'autocomplete' => 'off', 'required' => true, 'hint' => '<code>setup_key</code> aus der config.php']) : '')
         . f_text('name', 'Name', $d['name'], ['autocomplete' => 'name', 'placeholder' => 'Wie sollen wir dich nennen?'])
         . f_text('email', 'E-Mail', $d['email'], ['type' => 'email', 'autocomplete' => 'email', 'required' => true])
         . f_text('password', 'Passwort', '', ['type' => 'password', 'autocomplete' => 'new-password', 'required' => true, 'hint' => 'Mindestens 10 Zeichen'])
@@ -119,6 +129,21 @@ case 'verify':
     }
     flash('Der Bestätigungslink ist ungültig oder wurde schon benutzt.', 'err');
     redirect(url('login'));
+
+case 'email_confirm':
+    // Bestätigt eine neue E-Mail-Adresse (Link aus der Mail an die neue Adresse); meldet nicht an
+    $u = row('SELECT * FROM users WHERE id = ?', [(int)($_GET['u'] ?? 0)]);
+    $t = (string)($_GET['t'] ?? '');
+    $ok = $u && $u['email_token'] && $u['pending_email'] && $u['email_token_expires'] > now() && hash_equals($u['email_token'], hash('sha256', $t));
+    if ($ok && val('SELECT id FROM users WHERE email = ? AND id <> ?', [$u['pending_email'], $u['id']])) {
+        flash('Diese E-Mail-Adresse wird inzwischen von einem anderen Konto verwendet.', 'err');
+    } elseif ($ok) {
+        update('users', ['email' => $u['pending_email'], 'pending_email' => null, 'email_token' => null, 'email_token_expires' => null], 'id = ?', [$u['id']]);
+        flash('Deine neue E-Mail-Adresse ist bestätigt.');
+    } else {
+        flash('Der Bestätigungslink ist ungültig oder abgelaufen.', 'err');
+    }
+    redirect(current_user() ? url('settings') : url('login'));
 
 case 'forgot':
     if (is_post()) {
@@ -156,8 +181,8 @@ case 'reset':
         elseif ($pw !== (string)($_POST['password2'] ?? '')) flash('Die Passwörter stimmen nicht überein.', 'err');
         else {
             update('users', ['password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'reset_hash' => null, 'reset_expires' => null, 'verified_at' => $u['verified_at'] ?: now()], 'id = ?', [$u['id']]);
-            q('DELETE FROM remember_tokens WHERE user_id = ?', [$u['id']]);
-            login_user($u, true);
+            invalidate_sessions((int)$u['id'], false);
+            login_user(row('SELECT * FROM users WHERE id = ?', [$u['id']]), true);
             flash('Dein Passwort wurde geändert.');
             redirect(url());
         }

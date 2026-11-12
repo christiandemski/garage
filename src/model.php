@@ -414,7 +414,7 @@ function complete_reminder(array $r, ?string $date = null, ?int $km = null): ?in
 
 function upload_dir(): string
 {
-    $d = APP_ROOT . '/data/uploads/' . uid();
+    $d = data_dir() . '/uploads/' . uid();
     if (!is_dir($d)) mkdir($d, 0775, true);
     return $d;
 }
@@ -445,6 +445,13 @@ function store_photo(array $file): ?string
     $up = store_upload($file, ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'], 25);
     if (!$up) return null;
     $path = upload_dir() . '/' . $up['stored'];
+    // Riesige Pixelmaße (z. B. „Dekompressionsbombe“) würden beim Verkleinern den Speicher sprengen
+    $dim = @getimagesize($path);
+    if (!$dim || $dim[0] * $dim[1] > 50_000_000) {
+        @unlink($path);
+        flash('Das Bild ist zu groß (höchstens 50 Megapixel).', 'err');
+        return null;
+    }
     if (function_exists('imagecreatefromstring')) {
         $img = @imagecreatefromstring((string)file_get_contents($path));
         if ($img) {
@@ -481,6 +488,14 @@ function delete_vehicle_files(int $vid): void
     }
     $photo = val('SELECT photo FROM vehicles WHERE id = ?', [$vid]);
     if ($photo) @unlink(upload_dir() . '/' . basename((string)$photo));
+}
+
+/** Alle Uploads des angemeldeten Kontos löschen (Kontolöschung) */
+function delete_user_files(): void
+{
+    $d = upload_dir();
+    foreach (glob($d . '/*') ?: [] as $f) if (is_file($f)) @unlink($f);
+    @rmdir($d);
 }
 
 function log_sync(string $source, string $msg, ?int $userId = null): void

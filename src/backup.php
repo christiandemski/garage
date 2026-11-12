@@ -11,7 +11,7 @@ const BACKUP_PATTERN = '/^garage-backup-\d{4}-\d{2}-\d{2}-\d{6}-[a-f0-9]{8}\.zip
 
 function backup_dir(): string
 {
-    $d = APP_ROOT . '/data/backups';
+    $d = data_dir() . '/backups';
     if (!is_dir($d)) mkdir($d, 0775, true);
     return $d;
 }
@@ -62,7 +62,7 @@ function backup_create(): array
 
         // Uploads aller Konten
         $files = 0;
-        $root = APP_ROOT . '/data/uploads';
+        $root = data_dir() . '/uploads';
         if (is_dir($root)) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {

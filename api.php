@@ -30,7 +30,7 @@ function out($data, int $code = 200): never
 
 $user = api_user_from_request();
 if (!$user) out(['error' => 'Ungültiger oder fehlender API-Schlüssel'], 401);
-$_SESSION['uid'] = (int)$user['id'];
+set_session_user($user);
 
 $action = $_GET['action'] ?? 'summary';
 $body = [];
@@ -100,5 +100,8 @@ try {
             out(['error' => 'Unbekannte Aktion'], 404);
     }
 } catch (Throwable $e) {
-    out(['error' => $e->getMessage()], 422);
+    // Eigene Meldungen (RuntimeException) weitergeben, technische Details (Datenbank …) nur ins Server-Log
+    if ($e instanceof RuntimeException && !$e instanceof PDOException) out(['error' => $e->getMessage()], 422);
+    error_log('Garage-API: ' . $e);
+    out(['error' => 'Interner Fehler'], 500);
 }

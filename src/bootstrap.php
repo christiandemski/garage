@@ -34,11 +34,11 @@ if (cfg('debug')) {
     ini_set('display_errors', '0');
 }
 
-if (!is_dir(APP_ROOT . '/data')) @mkdir(APP_ROOT . '/data', 0775, true);
+if (!is_dir(data_dir())) @mkdir(data_dir(), 0775, true);
 
 if (PHP_SAPI !== 'cli' && !defined('NO_SESSION')) {
     // Sessions im eigenen Ordner, damit der Shared-Hosting-GC sie nicht zu früh löscht
-    $sessDir = APP_ROOT . '/data/sessions';
+    $sessDir = data_dir() . '/sessions';
     if (!is_dir($sessDir)) @mkdir($sessDir, 0770, true);
     if (is_writable($sessDir)) session_save_path($sessDir);
     ini_set('session.gc_maxlifetime', (string)(14 * 86400));

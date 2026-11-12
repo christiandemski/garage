@@ -23,16 +23,34 @@ if (is_post()) {
         case 'profile':
             $email = mb_strtolower(trim((string)$_POST['email']));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('Ungültige E-Mail-Adresse.', 'err'); break; }
-            if ($email !== $u['email'] && val('SELECT id FROM users WHERE email = ? AND id <> ?', [$email, $u['id']])) { flash('Diese E-Mail-Adresse wird schon verwendet.', 'err'); break; }
-            update('users', ['name' => str_or_null($_POST['name'], 120), 'email' => $email], 'id = ?', [$u['id']]);
-            flash('Profil gespeichert.');
+            update('users', ['name' => str_or_null($_POST['name'], 120)], 'id = ?', [$u['id']]);
+            if ($email === $u['email']) { flash('Profil gespeichert.'); break; }
+            // Neue Anmeldeadresse nur mit Passwort und erst nach Bestätigung über einen Link an die neue Adresse
+            if (!password_verify((string)($_POST['current'] ?? ''), $u['password_hash'])) { flash('Zum Ändern der E-Mail-Adresse bitte dein aktuelles Passwort angeben.', 'err'); break; }
+            if (val('SELECT id FROM users WHERE email = ? AND id <> ?', [$email, $u['id']])) { flash('Diese E-Mail-Adresse wird schon verwendet.', 'err'); break; }
+            $token = bin2hex(random_bytes(24));
+            update('users', ['pending_email' => $email, 'email_token' => hash('sha256', $token), 'email_token_expires' => gmdate('Y-m-d H:i:s', time() + 86400)], 'id = ?', [$u['id']]);
+            $link = absolute_url(url('email_confirm', ['u' => $u['id'], 't' => $token]));
+            send_mail($email, 'Neue E-Mail-Adresse bestätigen', "Hallo,
+
+bitte bestätige deine neue E-Mail-Adresse für Garage (24 Stunden gültig):
+$link
+",
+                mail_html('Neue E-Mail-Adresse bestätigen', '<p>Mit dem Button wird diese Adresse deine neue Anmeldeadresse. Der Link ist 24 Stunden gültig.</p>', 'Adresse bestätigen', $link));
+            send_mail($u['email'], 'Deine E-Mail-Adresse soll geändert werden', "Hallo,
+
+für dein Garage-Konto wurde eine Änderung der E-Mail-Adresse auf $email angefordert. Sie wird erst wirksam, wenn sie über den Link an die neue Adresse bestätigt wird.
+
+Warst du das nicht? Dann ändere bitte sofort dein Passwort.",
+                mail_html('E-Mail-Adresse soll geändert werden', '<p>Für dein Konto wurde eine Änderung der Anmeldeadresse auf <strong>' . e($email) . '</strong> angefordert. Sie wird erst wirksam, wenn sie über den Link an die neue Adresse bestätigt wird.</p><p>Warst du das nicht? Dann ändere bitte sofort dein Passwort.</p>'));
+            flash('Wir haben einen Bestätigungslink an ' . $email . ' geschickt. Bis dahin bleibt die bisherige Adresse aktiv.');
             break;
         case 'password':
             if (!password_verify((string)$_POST['current'], $u['password_hash'])) { flash('Das aktuelle Passwort stimmt nicht.', 'err'); break; }
             if ($p = password_problem((string)$_POST['password'])) { flash($p, 'err'); break; }
             if ($_POST['password'] !== $_POST['password2']) { flash('Die Passwörter stimmen nicht überein.', 'err'); break; }
             update('users', ['password_hash' => password_hash((string)$_POST['password'], PASSWORD_DEFAULT)], 'id = ?', [$u['id']]);
-            q('DELETE FROM remember_tokens WHERE user_id = ?', [$u['id']]);
+            invalidate_sessions((int)$u['id'], true);
             flash('Passwort geändert. Andere Geräte wurden abgemeldet.');
             break;
         case 'theme':
@@ -74,7 +92,7 @@ if (is_post()) {
             break;
         case 'delete_account':
             if (!password_verify((string)$_POST['current'], $u['password_hash'])) { flash('Das Passwort stimmt nicht.', 'err'); break; }
-            foreach (rows('SELECT id FROM vehicles WHERE user_id = ?', [$u['id']]) as $v) delete_vehicle_files((int)$v['id']);
+            delete_user_files();
             q('DELETE FROM users WHERE id = ?', [$u['id']]);
             logout_user();
             flash('Dein Konto wurde gelöscht.');
@@ -97,6 +115,8 @@ page_header('Einstellungen', ['nav' => 'settings', 'back' => url('more')]);
     <form method="post" action="<?= e(url('settings')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="do" value="profile">
       <?= f_text('name', 'Name', $u['name'], ['autocomplete' => 'name']) ?>
       <?= f_text('email', 'E-Mail (Anmeldung)', $u['email'], ['type' => 'email', 'required' => true]) ?>
+      <?php if ($u['pending_email'] && $u['email_token_expires'] > now()): ?><p class="muted small">Wartet auf Bestätigung: <?= e($u['pending_email']) ?></p><?php endif; ?>
+      <?= f_text('current', 'Aktuelles Passwort', '', ['type' => 'password', 'autocomplete' => 'current-password', 'hint' => 'Nur nötig, wenn du die E-Mail-Adresse änderst.']) ?>
       <div class="form-actions"><button class="btn btn-primary" type="submit">Speichern</button></div>
     </form>
   </div>

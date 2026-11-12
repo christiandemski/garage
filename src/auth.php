@@ -11,6 +11,11 @@ function current_user(): ?array
     $user = null;
     if (!empty($_SESSION['uid'])) {
         $user = row('SELECT * FROM users WHERE id = ?', [$_SESSION['uid']]);
+        // Nach Passwortänderung/-reset sind ältere Sitzungen ungültig
+        if ($user && (int)$user['session_epoch'] !== (int)($_SESSION['epoch'] ?? 0)) {
+            $user = null;
+            $_SESSION = [];
+        }
     }
     if (!$user && !empty($_COOKIE[REMEMBER_COOKIE])) {
         $user = login_from_cookie();
@@ -32,10 +37,28 @@ function require_login(): array
     return $u;
 }
 
+/** Sitzung an Nutzer binden (auch für API und Cron, die ohne echte Session laufen) */
+function set_session_user(array $user): void
+{
+    $_SESSION['uid'] = (int)$user['id'];
+    $_SESSION['epoch'] = (int)$user['session_epoch'];
+}
+
+/** Alle Sitzungen und „Angemeldet bleiben“-Token eines Kontos ungültig machen (außer der aktuellen Sitzung, falls $keepCurrent) */
+function invalidate_sessions(int $userId, bool $keepCurrent): void
+{
+    q('UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?', [$userId]);
+    q('DELETE FROM remember_tokens WHERE user_id = ?', [$userId]);
+    if ($keepCurrent && (int)($_SESSION['uid'] ?? 0) === $userId) {
+        session_regenerate_id(true);
+        $_SESSION['epoch'] = (int)val('SELECT session_epoch FROM users WHERE id = ?', [$userId]);
+    }
+}
+
 function login_user(array $user, bool $remember): void
 {
     session_regenerate_id(true);
-    $_SESSION['uid'] = (int)$user['id'];
+    set_session_user($user);
     update('users', ['last_login' => now(), 'failed_logins' => 0, 'locked_until' => null], 'id = ?', [$user['id']]);
     if ($remember) issue_remember_token((int)$user['id']);
 }
@@ -68,7 +91,7 @@ function login_from_cookie(): ?array
     $user = row('SELECT * FROM users WHERE id = ?', [$t['user_id']]);
     if (!$user) return null;
     session_regenerate_id(true);
-    $_SESSION['uid'] = (int)$user['id'];
+    set_session_user($user);
     issue_remember_token((int)$user['id']);
     return $user;
 }
@@ -127,6 +150,13 @@ function record_account_failure(array $u): void
     update('users', $data, 'id = ?', [$u['id']]);
 }
 
+/** Schlüssel aus config.php, ohne den das erste (Admin-)Konto nicht angelegt werden kann */
+function setup_key(): ?string
+{
+    $k = (string)cfg('setup_key', '');
+    return strlen($k) >= 16 && $k !== 'bitte-lange-zufaellige-zeichenkette' ? $k : null;
+}
+
 function registration_open(): bool
 {
     if ((int)val('SELECT COUNT(*) FROM users') === 0) return true;
@@ -155,6 +185,9 @@ function send_verification(array $user): void
 function absolute_url(string $u): string
 {
     if (preg_match('#^https?://#', $u)) return $u;
+    // Den Host-Header bestimmt der Aufrufer – nur lokal (php -S) darauf verlassen, sonst könnten
+    // Links in E-Mails (Passwort-Reset!) auf eine fremde Domain zeigen
+    if (PHP_SAPI !== 'cli-server') throw new RuntimeException('In config.php muss base_url eine vollständige Adresse sein (https://…).');
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     return (is_https() ? 'https://' : 'http://') . $host . $u;
 }

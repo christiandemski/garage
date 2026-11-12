@@ -6,6 +6,12 @@ function cfg(string $key, $default = null)
     return $GLOBALS['CONFIG'][$key] ?? $default;
 }
 
+/** Ablage für Uploads, Sicherungen, Sessions und Logs – am besten außerhalb des Webroots (config: data_dir) */
+function data_dir(): string
+{
+    return rtrim((string)cfg('data_dir', APP_ROOT . '/data'), '/\\');
+}
+
 function e($s): string
 {
     return htmlspecialchars((string)($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -382,7 +388,7 @@ function send_mail(string $to, string $subject, string $text, ?string $html = nu
         $ok = @mail($to, mb_encode_mimeheader($subject), $body, implode("\r\n", $headers), '-f' . $from);
     }
     if (!$ok || cfg('debug')) {
-        @file_put_contents(APP_ROOT . '/data/mail.log', '[' . date('c') . "] To: $to | $subject\n$text\n\n", FILE_APPEND);
+        @file_put_contents(data_dir() . '/mail.log', '[' . date('c') . "] To: $to | $subject\n$text\n\n", FILE_APPEND);
     }
     return $ok;
 }

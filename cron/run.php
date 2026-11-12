@@ -27,7 +27,7 @@ $log = function (string $m) { echo '[' . date('H:i:s') . "] $m\n"; };
 q('DELETE FROM remember_tokens WHERE expires < ?', [now()]);
 
 foreach (rows('SELECT * FROM users') as $user) {
-    $_SESSION['uid'] = (int)$user['id'];
+    set_session_user($user);
 
     // 1) Wiederkehrende Kosten
     materialize_recurring((int)$user['id']);

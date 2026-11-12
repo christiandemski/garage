@@ -53,12 +53,14 @@ Im Plesk-Dateimanager im Ordner der App `config.sample.php` kopieren, als `confi
 - `db` → Zugangsdaten aus Schritt 1 (`driver` bleibt `mysql`, `host` meist `localhost`)
 - `mail_from` → eine Adresse deiner Domain (z. B. `garage@deinedomain.de`)
 - `cron_key` → lange zufällige Zeichenkette
+- `setup_key` → lange zufällige Zeichenkette (wird nur für das erste Konto gebraucht)
+- `data_dir` → empfohlen außerhalb des Webroots, z. B. `dirname(__DIR__) . '/garage-data'` (Ordner neben `httpdocs`). Dann sind Uploads, Sicherungen und Sessions nie per URL erreichbar – auch nicht, wenn nginx statische Dateien an der `.htaccess` vorbei ausliefert. Bei einer bestehenden Installation den Inhalt von `data/` dorthin verschieben.
 
 `config.php` wird vom Deploy **nie überschrieben** und ist per `.htaccess` gesperrt.
 
 ### 4. Erstes Konto
 
-`https://garage.deinedomain.de` öffnen → du landest bei der Registrierung. **Das erste Konto wird Admin** und ist sofort aktiv. Danach ist die Registrierung geschlossen; unter *Einstellungen → Administration* kannst du sie kurz öffnen, z. B. für deine Partnerin.
+`https://garage.deinedomain.de` öffnen → du landest bei der Registrierung. **Das erste Konto wird Admin** und ist sofort aktiv; dafür wird der `setup_key` aus der `config.php` abgefragt, damit niemand anderes eine frische Installation übernehmen kann. Danach ist die Registrierung geschlossen; unter *Einstellungen → Administration* kannst du sie kurz öffnen, z. B. für deine Partnerin.
 
 Die Tabellen werden beim ersten Aufruf automatisch angelegt.
 
@@ -137,7 +139,10 @@ php -S localhost:8000 index.php   # index.php als Router für die schönen Adres
 ## Sicherheit
 
 - Passwörter mit `password_hash` (bcrypt/argon), CSRF-Schutz für alle Formulare, Prepared Statements
-- Uploads außerhalb des Web-Zugriffs (`data/`), Auslieferung nur an den Besitzer
+- Uploads, Sicherungen und Sessions in `data_dir` (am besten außerhalb des Webroots), Auslieferung nur an den Besitzer
 - „Angemeldet bleiben“ über rotierende, gehashte Token
+- Passwortänderung und -reset melden alle anderen Sitzungen und Geräte ab
+- Neue E-Mail-Adresse nur mit Passwort und nach Bestätigung per Link; die alte Adresse wird benachrichtigt
+- Erstes Konto nur mit `setup_key`; Links in E-Mails immer aus `base_url` (nie aus dem Host-Header)
 - API-Schlüssel wird nur gehasht gespeichert
 - `config.php`, `data/`, `src/`, `pages/` per `.htaccess` gesperrt

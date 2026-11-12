@@ -8,7 +8,7 @@ const PAGE_PATHS = [
     'dashboard' => '', 'autos' => 'autos', 'reminders' => 'autos/fristen', 'documents' => 'autos/dokumente',
     'fahrraeder' => 'fahrraeder', 'bike_service' => 'fahrraeder/service', 'bike_stock' => 'fahrraeder/lager', 'bike_docs' => 'fahrraeder/dokumente',
     'costs' => 'kosten', 'more' => 'mehr', 'settings' => 'einstellungen', 'import' => 'import', 'export' => 'export', 'file' => 'datei',
-    'login' => 'anmelden', 'register' => 'registrieren', 'verify' => 'bestaetigen', 'forgot' => 'passwort-vergessen', 'reset' => 'passwort-neu', 'logout' => 'abmelden',
+    'login' => 'anmelden', 'register' => 'registrieren', 'verify' => 'bestaetigen', 'forgot' => 'passwort-vergessen', 'reset' => 'passwort-neu', 'logout' => 'abmelden', 'email_confirm' => 'email-bestaetigen',
 ];
 /** Einzelne Einträge: /<basis>/neu bzw. /<basis>/<id> */
 const ITEM_PATHS = [

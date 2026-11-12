@@ -63,7 +63,7 @@ function update(string $table, array $data, string $where, array $wp = []): void
 }
 
 /** Datenbankschema – wird bei jedem Start geprüft und bei Bedarf angelegt/erweitert */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 function migrate(): void
 {
@@ -120,6 +120,10 @@ function migrate(): void
             sm_token $txt NULL,
             failed_logins $int NOT NULL DEFAULT 0,
             locked_until $dt NULL,
+            session_epoch $int NOT NULL DEFAULT 0,
+            pending_email {$str(190)} NULL,
+            email_token {$str(64)} NULL,
+            email_token_expires $dt NULL,
             last_login $dt NULL,
             created_at $dt NOT NULL
         )",
@@ -336,6 +340,10 @@ function migrate(): void
         "vehicles ADD COLUMN frame_size {$str(20)} NULL",
         "vehicles ADD COLUMN drive_unit {$str(80)} NULL",
         "vehicles ADD COLUMN battery_wh $int NULL",
+        "users ADD COLUMN session_epoch $int NOT NULL DEFAULT 0",
+        "users ADD COLUMN pending_email {$str(190)} NULL",
+        "users ADD COLUMN email_token {$str(64)} NULL",
+        "users ADD COLUMN email_token_expires $dt NULL",
     ];
     foreach ($cols as $c) {
         try { db()->exec("ALTER TABLE $c"); } catch (PDOException $e) { /* existiert bereits */ }
