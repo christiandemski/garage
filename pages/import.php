@@ -47,7 +47,13 @@ if (is_post()) {
                 break;
         }
     } catch (Throwable $e) {
-        flash($e->getMessage(), 'err');
+        // Eigene Meldungen anzeigen, technische Details (Datenbank …) nur ins Server-Log
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+            flash($e->getMessage(), 'err');
+        } else {
+            error_log('Garage-Import: ' . $e);
+            flash('Beim Import ist ein interner Fehler aufgetreten.', 'err');
+        }
     }
     redirect(url('import'));
 }

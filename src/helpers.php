@@ -78,7 +78,7 @@ function csrf_check(): void
     if (!hash_equals(csrf_token(), (string)($_POST['_csrf'] ?? ''))) {
         http_response_code(419);
         flash('Die Sitzung ist abgelaufen. Bitte noch einmal versuchen.', 'err');
-        redirect($_SERVER['REQUEST_URI'] ?? url());
+        redirect(safe_target($_SERVER['REQUEST_URI'] ?? '', url()));
     }
 }
 function is_post(): bool
@@ -388,7 +388,8 @@ function send_mail(string $to, string $subject, string $text, ?string $html = nu
         $ok = @mail($to, mb_encode_mimeheader($subject), $body, implode("\r\n", $headers), '-f' . $from);
     }
     if (!$ok || cfg('debug')) {
-        @file_put_contents(data_dir() . '/mail.log', '[' . date('c') . "] To: $to | $subject\n$text\n\n", FILE_APPEND);
+        // Nur Empfänger und Betreff – der Text enthält Reset- und Bestätigungslinks
+        @file_put_contents(data_dir() . '/mail.log', '[' . date('c') . "] To: $to | $subject" . ($ok ? '' : ' (Versand fehlgeschlagen)') . "\n", FILE_APPEND);
     }
     return $ok;
 }

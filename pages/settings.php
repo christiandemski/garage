@@ -26,7 +26,7 @@ if (is_post()) {
             update('users', ['name' => str_or_null($_POST['name'], 120)], 'id = ?', [$u['id']]);
             if ($email === $u['email']) { flash('Profil gespeichert.'); break; }
             // Neue Anmeldeadresse nur mit Passwort und erst nach Bestätigung über einen Link an die neue Adresse
-            if (!password_verify((string)($_POST['current'] ?? ''), $u['password_hash'])) { flash('Zum Ändern der E-Mail-Adresse bitte dein aktuelles Passwort angeben.', 'err'); break; }
+            if (!confirm_password($u, (string)($_POST['current'] ?? ''), 'Zum Ändern der E-Mail-Adresse bitte dein aktuelles Passwort angeben.')) break;
             if (val('SELECT id FROM users WHERE email = ? AND id <> ?', [$email, $u['id']])) { flash('Diese E-Mail-Adresse wird schon verwendet.', 'err'); break; }
             $token = bin2hex(random_bytes(24));
             update('users', ['pending_email' => $email, 'email_token' => hash('sha256', $token), 'email_token_expires' => gmdate('Y-m-d H:i:s', time() + 86400)], 'id = ?', [$u['id']]);
@@ -46,7 +46,7 @@ Warst du das nicht? Dann ändere bitte sofort dein Passwort.",
             flash('Wir haben einen Bestätigungslink an ' . $email . ' geschickt. Bis dahin bleibt die bisherige Adresse aktiv.');
             break;
         case 'password':
-            if (!password_verify((string)$_POST['current'], $u['password_hash'])) { flash('Das aktuelle Passwort stimmt nicht.', 'err'); break; }
+            if (!confirm_password($u, (string)($_POST['current'] ?? ''), 'Das aktuelle Passwort stimmt nicht.')) break;
             if ($p = password_problem((string)$_POST['password'])) { flash($p, 'err'); break; }
             if ($_POST['password'] !== $_POST['password2']) { flash('Die Passwörter stimmen nicht überein.', 'err'); break; }
             update('users', ['password_hash' => password_hash((string)$_POST['password'], PASSWORD_DEFAULT)], 'id = ?', [$u['id']]);
@@ -91,8 +91,12 @@ Warst du das nicht? Dann ändere bitte sofort dein Passwort.",
             if ($u['is_admin']) { setting_set('registration_open', !empty($_POST['open']) ? '1' : '0'); flash('Gespeichert.'); }
             break;
         case 'delete_account':
-            if (!password_verify((string)$_POST['current'], $u['password_hash'])) { flash('Das Passwort stimmt nicht.', 'err'); break; }
+            if (!confirm_password($u, (string)($_POST['current'] ?? ''), 'Das Passwort stimmt nicht.')) break;
             delete_user_files();
+            // Ohne Fremdschlüssel auf users: Dokumente ohne Fahrzeug, Protokoll, Abgleich-Zeitstempel
+            q('DELETE FROM documents WHERE user_id = ? AND vehicle_id IS NULL', [$u['id']]);
+            q('DELETE FROM sync_log WHERE user_id = ?', [$u['id']]);
+            q('DELETE FROM settings WHERE k = ?', ['skoda_last_' . $u['id']]);
             q('DELETE FROM users WHERE id = ?', [$u['id']]);
             logout_user();
             flash('Dein Konto wurde gelöscht.');

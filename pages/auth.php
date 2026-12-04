@@ -180,10 +180,12 @@ case 'reset':
         if ($p = password_problem($pw)) flash($p, 'err');
         elseif ($pw !== (string)($_POST['password2'] ?? '')) flash('Die Passwörter stimmen nicht überein.', 'err');
         else {
-            update('users', ['password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'reset_hash' => null, 'reset_expires' => null, 'verified_at' => $u['verified_at'] ?: now()], 'id = ?', [$u['id']]);
+            // Reset = Konto zurückholen: auch den API-Schlüssel widerrufen, falls ihn jemand Fremdes hat
+            update('users', ['password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'reset_hash' => null, 'reset_expires' => null, 'verified_at' => $u['verified_at'] ?: now(),
+                'api_token_hash' => null, 'api_token_hint' => null], 'id = ?', [$u['id']]);
             invalidate_sessions((int)$u['id'], false);
             login_user(row('SELECT * FROM users WHERE id = ?', [$u['id']]), true);
-            flash('Dein Passwort wurde geändert.');
+            flash($u['api_token_hash'] ? 'Dein Passwort wurde geändert. Der API-Schlüssel wurde widerrufen – bitte unter Einstellungen neu erzeugen.' : 'Dein Passwort wurde geändert.');
             redirect(url());
         }
     }

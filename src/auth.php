@@ -150,6 +150,22 @@ function record_account_failure(array $u): void
     update('users', $data, 'id = ?', [$u['id']]);
 }
 
+/** Aktuelles Passwort bestätigen (Einstellungen) – zählt Fehlversuche wie die Anmeldung */
+function confirm_password(array $u, string $pw, string $error): bool
+{
+    if (account_locked($u)) {
+        flash('Zu viele Fehlversuche. Bitte warte ein paar Minuten.', 'err');
+        return false;
+    }
+    if (password_verify($pw, $u['password_hash'])) {
+        if ((int)$u['failed_logins']) update('users', ['failed_logins' => 0], 'id = ?', [$u['id']]);
+        return true;
+    }
+    record_account_failure($u);
+    flash($error, 'err');
+    return false;
+}
+
 /** Schlüssel aus config.php, ohne den das erste (Admin-)Konto nicht angelegt werden kann */
 function setup_key(): ?string
 {
