@@ -327,7 +327,7 @@ a.list-item:hover { background: var(--surface-2); text-decoration: none; }
 .seg-scroll::-webkit-scrollbar { display: none; }
 .seg-btn, .seg a { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-md); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .seg-btn .ic { width: 16px; height: 16px; }
-.seg-btn.on, .seg a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg-btn.on, .seg a.on, .seg input:checked + .seg-btn { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .seg a:hover { text-decoration: none; }
 
 /* ---------- Formulare ---------- */

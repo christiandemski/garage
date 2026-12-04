@@ -45,10 +45,9 @@ page_header('Kilometer', ['nav' => vehicle_group($v), 'back' => $back, 'heading'
 <?= form_open() ?>
   <?php if (!$id): ?>
   <div class="seg" role="radiogroup">
-    <label><input type="radio" name="mode" value="<?= $bike ? 'trip' : 'km' ?>" checked hidden onchange="document.getElementById('m-trip').hidden=this.value!=='trip';document.getElementById('m-km').hidden=this.value==='trip'"><span class="seg-btn on"><?= $bike ? 'Fahrt hinzufügen' : 'Kilometerstand' ?></span></label>
-    <label><input type="radio" name="mode" value="<?= $bike ? 'km' : 'trip' ?>" hidden onchange="document.getElementById('m-trip').hidden=this.value!=='trip';document.getElementById('m-km').hidden=this.value==='trip'"><span class="seg-btn"><?= $bike ? 'Tachostand' : 'Fahrt hinzufügen' ?></span></label>
+    <label><input type="radio" name="mode" value="<?= $bike ? 'trip' : 'km' ?>" checked hidden data-odo-mode><span class="seg-btn"><?= $bike ? 'Fahrt hinzufügen' : 'Kilometerstand' ?></span></label>
+    <label><input type="radio" name="mode" value="<?= $bike ? 'km' : 'trip' ?>" hidden data-odo-mode><span class="seg-btn"><?= $bike ? 'Tachostand' : 'Fahrt hinzufügen' ?></span></label>
   </div>
-  <script>document.currentScript.previousElementSibling.addEventListener('change',e=>{e.currentTarget.querySelectorAll('.seg-btn').forEach(b=>b.classList.toggle('on',b.previousElementSibling.checked))});</script>
   <?php endif; ?>
   <div class="form-grid">
     <?= f_date('date', 'Datum', $o['date'], ['required' => true]) ?>

@@ -175,36 +175,5 @@ page_header('Kosten', ['nav' => vehicle_group($v), 'back' => $back, 'heading' =>
   </div>
 </form>
 </div>
-<script>(()=>{const s=document.querySelector('select[name=repeat_months]'),u=document.querySelector('.js-repeat-until');const f=()=>{u.hidden=s.value==='0'};s.addEventListener('change',f);f();})();
-(()=>{
-  const $ = q => document.querySelector(q), list = $('.items'), box = $('.js-items'), split = $('.js-split'), cat = $('.js-cat'),
-    amount = $('input[name=amount]'), amountLabel = amount.closest('.field').querySelector('.label'), title = $('input[name=title]');
-  const parse = v => { v = v.replace(/[\s€]/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return parseFloat(v) || 0; };
-  const add = (it = {}) => {
-    list.append($('#item-tpl').content.cloneNode(true));
-    const row = list.lastElementChild;
-    if (it.category) row.querySelector('select').value = it.category;
-    if (it.title) row.querySelector('input[name="items[title][]"]').value = it.title;
-    if (it.amount) row.querySelector('input[name="items[amount][]"]').value = it.amount;
-    return row;
-  };
-  const sync = () => {
-    const on = list.children.length > 0;
-    box.hidden = !on; split.hidden = on; cat.hidden = on;
-    amount.readOnly = on; amountLabel.textContent = on ? 'Gesamtbetrag' : 'Betrag';
-    if (on) amount.value = [...list.querySelectorAll('input[name="items[amount][]"]')].reduce((s, i) => s + parse(i.value), 0).toFixed(2).replace('.', ',');
-  };
-  split.querySelector('button').addEventListener('click', () => {
-    const c = document.querySelector('input[name=category]:checked');
-    add({category: c && c.value, title: title.value, amount: amount.value});
-    add().querySelector('input[name="items[title][]"]').focus();
-    title.value = '';
-    sync();
-  });
-  $('.js-add-item').addEventListener('click', () => { add().querySelector('select').focus(); sync(); });
-  list.addEventListener('input', sync);
-  list.addEventListener('click', e => { const b = e.target.closest('.js-del-item'); if (b) { b.closest('.item-row').remove(); sync(); } });
-  sync();
-})();</script>
 <?php if ($id): ?><div class="mt"><?= delete_button('', 'Den Eintrag') ?></div><?php endif;
 page_footer();

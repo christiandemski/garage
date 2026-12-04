@@ -128,7 +128,8 @@ function backup_readme(int $files): string
             ? "  2. garage.sqlite an den in config.php eingetragenen Pfad kopieren.\n"
             : "  2. In Plesk die Datenbank öffnen (phpMyAdmin) → Importieren → garage.sql.\n")
         . "  3. Den Ordner uploads/ nach data/uploads/ auf dem Webspace hochladen.\n\n"
-        . "Nicht enthalten: config.php (Zugangsdaten) – die bitte separat aufbewahren.\n";
+        . "Nicht enthalten: config.php (Zugangsdaten) und secret.key aus dem Ablageordner (entschlüsselt\n"
+        . "den Spritmonitor-Token) – beide bitte separat aufbewahren. Ohne secret.key muss nur der Token neu eingegeben werden.\n";
 }
 
 function fmt_bytes(int $b): string

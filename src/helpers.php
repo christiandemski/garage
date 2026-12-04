@@ -405,6 +405,67 @@ function mail_html(string $title, string $bodyHtml, ?string $button = null, ?str
         . '</div></body></html>';
 }
 
+/* ---------- Geheimnisse verschlüsselt speichern (z. B. Spritmonitor-Token) ---------- */
+
+/**
+ * Schlüssel liegt als Datei im Ablageordner – bewusst nicht in der Datenbank und nicht in den
+ * Sicherungen (die enthalten nur DB und uploads/). Geht er verloren, muss der Token neu eingegeben werden.
+ */
+function secret_key(): string
+{
+    static $key = null;
+    if ($key !== null) return $key;
+    $file = data_dir() . '/secret.key';
+    if (!is_file($file) && ($fh = @fopen($file, 'x'))) {
+        fwrite($fh, bin2hex(random_bytes(32)));
+        fclose($fh);
+        @chmod($file, 0600);
+    }
+    $hex = trim((string)@file_get_contents($file));
+    if (strlen($hex) !== 64 || !ctype_xdigit($hex)) throw new RuntimeException('Schlüsseldatei data/secret.key fehlt oder ist ungültig.');
+    return $key = hex2bin($hex);
+}
+
+function encrypt_secret(?string $plain): ?string
+{
+    if ($plain === null || $plain === '') return null;
+    if (function_exists('sodium_crypto_secretbox')) {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        return 's1:' . base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, secret_key()));
+    }
+    $iv = random_bytes(12);
+    $ct = openssl_encrypt($plain, 'aes-256-gcm', secret_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    return 'o1:' . base64_encode($iv . $tag . $ct);
+}
+
+/** Entschlüsselt; Klartext aus älteren Versionen wird unverändert zurückgegeben, Fehler ergeben null */
+function decrypt_secret(?string $stored): ?string
+{
+    if ($stored === null || $stored === '') return null;
+    $raw = base64_decode(substr($stored, 3), true);
+    try {
+        if (str_starts_with($stored, 's1:') && $raw !== false && function_exists('sodium_crypto_secretbox_open')) {
+            $n = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
+            $plain = sodium_crypto_secretbox_open(substr($raw, $n), substr($raw, 0, $n), secret_key());
+            return $plain === false ? null : $plain;
+        }
+        if (str_starts_with($stored, 'o1:') && $raw !== false) {
+            $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', secret_key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+            return $plain === false ? null : $plain;
+        }
+    } catch (Throwable $e) {
+        error_log('Garage: Geheimnis nicht entschlüsselbar – ' . $e->getMessage());
+        return null;
+    }
+    return preg_match('/^[so]1:/', $stored) ? null : $stored;
+}
+
+/** Spritmonitor-Token eines Kontos im Klartext (oder null) */
+function sm_token(array $u): ?string
+{
+    return decrypt_secret($u['sm_token'] ?? null);
+}
+
 function client_ip(): string
 {
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);

@@ -63,7 +63,7 @@ function update(string $table, array $data, string $where, array $wp = []): void
 }
 
 /** Datenbankschema – wird bei jedem Start geprüft und bei Bedarf angelegt/erweitert */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 function migrate(): void
 {
@@ -111,6 +111,7 @@ function migrate(): void
             is_admin $int NOT NULL DEFAULT 0,
             verified_at $dt NULL,
             verify_token {$str(64)} NULL,
+            verify_expires $dt NULL,
             reset_hash {$str(64)} NULL,
             reset_expires $dt NULL,
             theme {$str(10)} NOT NULL DEFAULT 'system',
@@ -344,6 +345,7 @@ function migrate(): void
         "users ADD COLUMN pending_email {$str(190)} NULL",
         "users ADD COLUMN email_token {$str(64)} NULL",
         "users ADD COLUMN email_token_expires $dt NULL",
+        "users ADD COLUMN verify_expires $dt NULL",
     ];
     foreach ($cols as $c) {
         try { db()->exec("ALTER TABLE $c"); } catch (PDOException $e) { /* existiert bereits */ }
@@ -370,6 +372,14 @@ function migrate(): void
         }
         q('UPDATE documents SET user_id = (SELECT v.user_id FROM vehicles v WHERE v.id = documents.vehicle_id) WHERE user_id IS NULL');
         try { db()->exec('CREATE INDEX idx_doc_u ON documents (user_id)'); } catch (PDOException $e) { /* existiert bereits */ }
+    }
+    // Ab Version 7: Bestätigungslinks laufen ab (alte ohne Ablaufdatum verwerfen – beim Anmelden kommt ein neuer),
+    // Spritmonitor-Token verschlüsselt speichern
+    if ($ver > 0 && $ver < 7) {
+        q('UPDATE users SET verify_token = NULL WHERE verify_token IS NOT NULL AND verify_expires IS NULL');
+        foreach (rows('SELECT id, sm_token FROM users WHERE sm_token IS NOT NULL') as $u) {
+            if (!preg_match('/^[so]1:/', (string)$u['sm_token'])) update('users', ['sm_token' => encrypt_secret($u['sm_token'])], 'id = ?', [$u['id']]);
+        }
     }
     setting_set('schema_version', (string)SCHEMA_VERSION);
 }

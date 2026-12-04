@@ -130,7 +130,7 @@ page_header('Einstellungen', ['nav' => 'settings', 'back' => url('more')]);
     <form method="post" action="<?= e(url('settings')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="do" value="theme">
       <div class="seg" style="width:100%">
         <?php foreach (['system' => ['Automatisch', 'monitor'], 'light' => ['Hell', 'sun'], 'dark' => ['Dunkel', 'moon']] as $k => [$l, $ic]): ?>
-          <label style="flex:1"><input type="radio" name="theme" value="<?= $k ?>" hidden<?= $u['theme'] === $k ? ' checked' : '' ?> onchange="this.form.querySelectorAll('.seg-btn').forEach(b=>b.classList.toggle('on',b.previousElementSibling.checked));this.form.submit()"><span class="seg-btn<?= $u['theme'] === $k ? ' on' : '' ?>" style="width:100%;justify-content:center"><?= icon($ic) ?><?= $l ?></span></label>
+          <label style="flex:1"><input type="radio" name="theme" value="<?= $k ?>" hidden<?= $u['theme'] === $k ? ' checked' : '' ?> data-autosubmit><span class="seg-btn" style="width:100%;justify-content:center"><?= icon($ic) ?><?= $l ?></span></label>
         <?php endforeach; ?>
       </div>
     </form>

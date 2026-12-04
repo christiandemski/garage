@@ -52,7 +52,7 @@ Im Plesk-Dateimanager im Ordner der App `config.sample.php` kopieren, als `confi
 - `base_url` → `https://garage.deinedomain.de`
 - `db` → Zugangsdaten aus Schritt 1 (`driver` bleibt `mysql`, `host` meist `localhost`)
 - `mail_from` → eine Adresse deiner Domain (z. B. `garage@deinedomain.de`)
-- `cron_key` → lange zufällige Zeichenkette
+- `cron_key` → leer lassen, wenn der Cronjob per CLI läuft (siehe Schritt 5); nur für den URL-Aufruf eine lange zufällige Zeichenkette
 - `setup_key` → lange zufällige Zeichenkette (wird nur für das erste Konto gebraucht)
 - `data_dir` → empfohlen außerhalb des Webroots, z. B. `dirname(__DIR__) . '/garage-data'` (Ordner neben `httpdocs`). Dann sind Uploads, Sicherungen und Sessions nie per URL erreichbar – auch nicht, wenn nginx statische Dateien an der `.htaccess` vorbei ausliefert. Bei einer bestehenden Installation den Inhalt von `data/` dorthin verschieben.
 
@@ -66,11 +66,15 @@ Die Tabellen werden beim ersten Aufruf automatisch angelegt.
 
 ### 5. Täglicher Cronjob (Erinnerungen, Spritmonitor & Datensicherung)
 
-Plesk → **Geplante Aufgaben → Aufgabe hinzufügen → URL abrufen**:
+Plesk → **Geplante Aufgaben → Aufgabe hinzufügen → PHP-Skript ausführen**:
 
 ```
-https://garage.deinedomain.de/cron/run.php?key=DEIN_CRON_KEY
+httpdocs/cron/run.php
 ```
+
+(Pfad relativ zum Webspace; PHP-Version wie die der Domain.) So läuft der Cronjob ohne Webzugriff, und es steht kein Schlüssel in Zugriffsprotokollen. `cron_key` in der `config.php` dann leer lassen – damit ist `cron/run.php` per URL gesperrt.
+
+Nur falls CLI nicht geht: **URL abrufen** mit `https://garage.deinedomain.de/cron/run.php?key=DEIN_CRON_KEY` (der Schlüssel landet dann in den Zugriffsprotokollen; eigene Skripte können ihn stattdessen als Header `X-Cron-Key` schicken).
 
 Täglich, z. B. 7:00 Uhr. Unter *Einstellungen → Benachrichtigungen* kannst du eine Test-E-Mail schicken.
 

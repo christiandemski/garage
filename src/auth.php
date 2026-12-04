@@ -150,6 +150,17 @@ function record_account_failure(array $u): void
     update('users', $data, 'id = ?', [$u['id']]);
 }
 
+/** Hash mit den aktuellen Parametern zum Vergleichen, wenn es das Konto nicht gibt (gleiche Antwortzeit) */
+function dummy_hash(): string
+{
+    $h = setting_get('dummy_hash');
+    if (!$h || password_needs_rehash($h, PASSWORD_DEFAULT)) {
+        $h = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+        setting_set('dummy_hash', $h);
+    }
+    return $h;
+}
+
 /** Aktuelles Passwort bestätigen (Einstellungen) – zählt Fehlversuche wie die Anmeldung */
 function confirm_password(array $u, string $pw, string $error): bool
 {
@@ -188,12 +199,12 @@ function password_problem(string $pw): ?string
 function send_verification(array $user): void
 {
     $token = bin2hex(random_bytes(24));
-    update('users', ['verify_token' => hash('sha256', $token)], 'id = ?', [$user['id']]);
+    update('users', ['verify_token' => hash('sha256', $token), 'verify_expires' => gmdate('Y-m-d H:i:s', time() + 2 * 86400)], 'id = ?', [$user['id']]);
     $link = absolute_url(url('verify', ['t' => $token, 'u' => $user['id']]));
     send_mail(
         $user['email'],
         'Bitte bestätige deine E-Mail-Adresse',
-        "Hallo,\n\nbitte bestätige deine E-Mail-Adresse für Garage:\n$link\n",
+        "Hallo,\n\nbitte bestätige deine E-Mail-Adresse für Garage (2 Tage gültig):\n$link\n",
         mail_html('E-Mail-Adresse bestätigen', '<p>Willkommen in deiner Garage! Bitte bestätige kurz deine E-Mail-Adresse.</p>', 'E-Mail bestätigen', $link)
     );
 }

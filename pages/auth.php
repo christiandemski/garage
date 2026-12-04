@@ -31,7 +31,9 @@ case 'login':
         if (too_many_attempts() || account_locked($u)) {
             flash('Zu viele Anmeldeversuche. Bitte warte ein paar Minuten.', 'err');
         } else {
-            if ($u && password_verify($pw, $u['password_hash'])) {
+            // Auch ohne Konto ein Hash prüfen – sonst verrät die Antwortzeit, ob es die Adresse gibt
+            $hash = $u['password_hash'] ?? dummy_hash();
+            if (password_verify($pw, $hash) && $u) {
                 if (cfg('require_email_verification', true) && !$u['verified_at']) {
                     send_verification($u);
                     flash('Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir den Link noch einmal geschickt.', 'err');
@@ -85,9 +87,24 @@ case 'register':
         elseif (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $err = 'Bitte gib eine gültige E-Mail-Adresse an.';
         elseif ($p = password_problem($pw)) $err = $p;
         elseif ($pw !== (string)($_POST['password2'] ?? '')) $err = 'Die Passwörter stimmen nicht überein.';
-        elseif (val('SELECT id FROM users WHERE email = ?', [$d['email']])) $err = 'Für diese E-Mail-Adresse gibt es schon ein Konto.';
+        // Jede Registrierung zählt (gleich, ob es die Adresse gibt) – begrenzt auch Mails an bestehende Konten
+        if (!$err && !$first) {
+            if (too_many_attempts()) $err = 'Zu viele Versuche. Bitte warte ein paar Minuten.';
+            else record_attempt();
+        }
+        $exists = !$err && val('SELECT id FROM users WHERE email = ?', [$d['email']]);
+        // Ohne E-Mail-Bestätigung würde die Registrierung direkt anmelden – dann lässt sich „gibt es schon“ nicht verbergen
+        if ($exists && !cfg('require_email_verification', true)) $err = 'Für diese E-Mail-Adresse gibt es schon ein Konto.';
         if ($err) {
             flash($err, 'err');
+        } elseif ($exists) {
+            // Gleiche Antwort wie bei einer neuen Registrierung, damit niemand testen kann, welche Adressen ein Konto haben
+            password_hash($pw, PASSWORD_DEFAULT);
+            $link = absolute_url(url('forgot'));
+            send_mail($d['email'], 'Du hast schon ein Garage-Konto', "Hallo,\n\njemand (vermutlich du) wollte mit dieser Adresse ein neues Konto anlegen. Du hast aber schon eins.\n\nPasswort vergessen? Hier kannst du ein neues festlegen:\n$link\n\nWarst du das nicht? Dann kannst du diese E-Mail ignorieren.",
+                mail_html('Du hast schon ein Konto', '<p>Jemand (vermutlich du) wollte mit dieser Adresse ein neues Konto anlegen. Du hast aber schon eins.</p><p style="color:#666">Warst du das nicht? Dann kannst du diese E-Mail ignorieren.</p>', 'Passwort vergessen?', $link));
+            auth_card('Fast fertig', 'Wir haben dir eine E-Mail an <strong>' . e($d['email']) . '</strong> geschickt. Klicke auf den Link darin, um dein Konto zu aktivieren.', '<a class="btn btn-block" href="' . e(url('login')) . '">Zur Anmeldung</a>');
+            exit;
         } else {
             $verified = $first || !cfg('require_email_verification', true);
             $id = insert('users', [
@@ -121,13 +138,13 @@ case 'register':
 case 'verify':
     $u = row('SELECT * FROM users WHERE id = ?', [(int)($_GET['u'] ?? 0)]);
     $t = (string)($_GET['t'] ?? '');
-    if ($u && $u['verify_token'] && hash_equals($u['verify_token'], hash('sha256', $t))) {
-        update('users', ['verified_at' => now(), 'verify_token' => null], 'id = ?', [$u['id']]);
+    if ($u && $u['verify_token'] && $u['verify_expires'] > now() && hash_equals($u['verify_token'], hash('sha256', $t))) {
+        update('users', ['verified_at' => now(), 'verify_token' => null, 'verify_expires' => null], 'id = ?', [$u['id']]);
         login_user($u, true);
         flash('Deine E-Mail-Adresse ist bestätigt. Willkommen!');
         redirect(url());
     }
-    flash('Der Bestätigungslink ist ungültig oder wurde schon benutzt.', 'err');
+    flash('Der Bestätigungslink ist ungültig oder abgelaufen. Melde dich an – dann schicken wir dir einen neuen.', 'err');
     redirect(url('login'));
 
 case 'email_confirm':
@@ -150,8 +167,10 @@ case 'forgot':
         csrf_check();
         $email = mb_strtolower(trim((string)($_POST['email'] ?? '')));
         $u = row('SELECT * FROM users WHERE email = ?', [$email]);
-        if ($u && !too_many_attempts()) {
-            record_attempt();
+        // Versuch zählt unabhängig davon, ob es das Konto gibt
+        $limited = too_many_attempts();
+        if (!$limited) record_attempt();
+        if ($u && !$limited) {
             $token = bin2hex(random_bytes(24));
             update('users', ['reset_hash' => hash('sha256', $token), 'reset_expires' => gmdate('Y-m-d H:i:s', time() + 3600)], 'id = ?', [$u['id']]);
             $link = absolute_url(url('reset', ['u' => $u['id'], 't' => $token]));

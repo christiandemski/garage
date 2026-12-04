@@ -6,8 +6,9 @@
  *  - Aufräumen (abgelaufene Anmelde-Token)
  *  - Datensicherung (Datenbank + Belege) nach data/backups, höchstens einmal in 20 Stunden
  *
- * Aufruf per CLI:  php /pfad/zu/garage/cron/run.php
- * oder per URL:    https://deine-domain/cron/run.php?key=<cron_key aus config.php>
+ * Empfohlen per CLI (Plesk: „PHP-Skript ausführen“):  php /pfad/zu/garage/cron/run.php
+ * Nur falls nötig per URL – Schlüssel am besten als Header „X-Cron-Key: <cron_key>“,
+ * ?key=<cron_key> geht auch, landet aber in den Zugriffsprotokollen. Ohne cron_key ist der URL-Aufruf gesperrt.
  */
 declare(strict_types=1);
 
@@ -17,7 +18,8 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 if (PHP_SAPI !== 'cli') {
     header('Content-Type: text/plain; charset=utf-8');
     $key = (string)cfg('cron_key', '');
-    if (strlen($key) < 16 || !hash_equals($key, (string)($_GET['key'] ?? ''))) {
+    $given = (string)($_SERVER['HTTP_X_CRON_KEY'] ?? $_GET['key'] ?? '');
+    if (strlen($key) < 16 || $key === 'bitte-lange-zufaellige-zeichenkette' || !hash_equals($key, $given)) {
         http_response_code(403);
         exit("Zugriff verweigert\n");
     }
@@ -33,10 +35,11 @@ foreach (rows('SELECT * FROM users') as $user) {
     materialize_recurring((int)$user['id']);
 
     // 2) Spritmonitor
-    if ($user['sm_token'] && cfg('spritmonitor_app_id')) {
+    $smToken = sm_token($user);
+    if ($smToken && cfg('spritmonitor_app_id')) {
         foreach (rows('SELECT * FROM vehicles WHERE user_id = ? AND sm_vehicle_id IS NOT NULL AND archived = 0', [$user['id']]) as $v) {
             try {
-                [$f, $c] = sm_sync_vehicle($v, $user['sm_token']);
+                [$f, $c] = sm_sync_vehicle($v, $smToken);
                 if ($f || $c) log_sync('spritmonitor', "Automatisch: $f Tankungen, $c Kosten ({$v['name']})", (int)$user['id']);
                 $log("Spritmonitor {$user['email']} / {$v['name']}: +$f / +$c");
             } catch (Throwable $e) {

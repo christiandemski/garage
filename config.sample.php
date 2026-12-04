@@ -36,7 +36,8 @@ return [
     'require_email_verification' => true,
 
     // Schlüssel für Cron-Aufrufe per URL: /cron/run.php?key=...
-    'cron_key' => 'bitte-lange-zufaellige-zeichenkette',
+    // Leer lassen, wenn der Cronjob per CLI läuft (empfohlen) – dann ist cron/run.php per URL gesperrt
+    'cron_key' => '',
 
     // Datensicherung (täglich per Cronjob nach data/backups): Anzahl aufbewahrter Sicherungen
     'backup_keep' => 14,

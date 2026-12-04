@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 $u = current_user();
+$smToken = sm_token($u);
 $vs = vehicles();
 $cars = array_values(array_filter($vs, 'is_motor'));
 $smVehicles = $_SESSION['sm_vehicles'] ?? null;
@@ -20,13 +21,13 @@ if (is_post()) {
                 redirect(url('vehicle', ['id' => $v['id'], 'tab' => $nf ? 'fuel' : 'costs']));
             case 'sm_token':
                 if (str_starts_with((string)($_POST['sm_token'] ?? ''), '••')) { flash('Token unverändert.'); break; }
-                update('users', ['sm_token' => str_or_null($_POST['sm_token'] ?? '', 500)], 'id = ?', [$u['id']]);
+                update('users', ['sm_token' => encrypt_secret(str_or_null($_POST['sm_token'] ?? '', 500))], 'id = ?', [$u['id']]);
                 unset($_SESSION['sm_vehicles']);
                 flash($_POST['sm_token'] ? 'Spritmonitor-Token gespeichert.' : 'Spritmonitor-Token entfernt.');
                 break;
             case 'sm_load':
-                if (!$u['sm_token']) throw new RuntimeException('Bitte zuerst den Spritmonitor-Token hinterlegen.');
-                $_SESSION['sm_vehicles'] = sm_vehicles($u['sm_token']);
+                if (!$smToken) throw new RuntimeException('Bitte zuerst den Spritmonitor-Token hinterlegen.');
+                $_SESSION['sm_vehicles'] = sm_vehicles($smToken);
                 flash(count($_SESSION['sm_vehicles']) . ' Fahrzeug(e) bei Spritmonitor gefunden.');
                 break;
             case 'sm_link':
@@ -35,11 +36,11 @@ if (is_post()) {
                 flash('Verknüpft: ' . $v['name']);
                 break;
             case 'sm_sync':
-                if (!$u['sm_token']) throw new RuntimeException('Bitte zuerst den Spritmonitor-Token hinterlegen.');
+                if (!$smToken) throw new RuntimeException('Bitte zuerst den Spritmonitor-Token hinterlegen.');
                 $tf = $tc = 0;
                 foreach ($vs as $v) {
                     if (!$v['sm_vehicle_id']) continue;
-                    [$f, $c] = sm_sync_vehicle($v, $u['sm_token']);
+                    [$f, $c] = sm_sync_vehicle($v, $smToken);
                     $tf += $f; $tc += $c;
                 }
                 log_sync('spritmonitor', "Abgleich: $tf Tankungen, $tc Kosten");
@@ -86,10 +87,10 @@ if (!$vs) { echo '<div class="card">' . empty_state('car', 'Noch keine Fahrzeuge
       <div class="banner warn mb"><?= icon('info') ?><div><p>Für den API-Abgleich braucht die App eine <strong>Application-ID</strong> von Spritmonitor. Die gibt es kostenlos beim Spritmonitor-Support (Kontaktformular). Danach in der <code>config.php</code> unter <code>spritmonitor_app_id</code> eintragen.</p><p>Bis dahin funktioniert der CSV-Import.</p></div></div>
     <?php endif; ?>
     <form method="post" action="<?= e(url('import')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="do" value="sm_token">
-      <?= f_text('sm_token', 'Spritmonitor-Token', $u['sm_token'] ? '••••••••' . substr($u['sm_token'], -4) : '', ['type' => $u['sm_token'] ? 'text' : 'password', 'hint' => 'Erzeugen bei Spritmonitor unter <em>Mein Konto → Passwort ändern → Token für Apps</em>.', 'autocomplete' => 'off']) ?>
+      <?= f_text('sm_token', 'Spritmonitor-Token', $smToken ? '••••••••' . substr($smToken, -4) : '', ['type' => $smToken ? 'text' : 'password', 'hint' => 'Erzeugen bei Spritmonitor unter <em>Mein Konto → Passwort ändern → Token für Apps</em>.', 'autocomplete' => 'off']) ?>
       <div class="form-actions"><button class="btn" type="submit">Token speichern</button></div>
     </form>
-    <?php if ($u['sm_token'] && $smReady): ?>
+    <?php if ($smToken && $smReady): ?>
       <div class="row wrap mt">
         <form method="post" action="<?= e(url('import')) ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="do" value="sm_load"><button class="btn" type="submit"><?= icon('search') ?> Fahrzeuge laden</button></form>
         <form method="post" action="<?= e(url('import')) ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="do" value="sm_sync"><button class="btn btn-primary" type="submit"><?= icon('refresh') ?> Jetzt abgleichen</button></form>

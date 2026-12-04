@@ -55,6 +55,9 @@ if (PHP_SAPI !== 'cli' && !defined('NO_SESSION')) {
 
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
+    // Nur eigene Skripte (kein Inline-JS); Inline-Styles bleiben erlaubt (style-Attribute in den Vorlagen)
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        . "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
     header('Referrer-Policy: same-origin');
 }
 

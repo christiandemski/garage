@@ -1,0 +1,3 @@
+# Direkte Abhängigkeiten von skoda_sync.py – gesperrt in requirements.txt (siehe dort)
+myskoda>=2.9
+aiohttp>=3.11
