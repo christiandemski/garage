@@ -78,7 +78,7 @@ Nur falls CLI nicht geht: **URL abrufen** mit `https://garage.deinedomain.de/cro
 
 Täglich, z. B. 7:00 Uhr. Unter *Einstellungen → Benachrichtigungen* kannst du eine Test-E-Mail schicken.
 
-**Datensicherung:** Der Cronjob legt einmal täglich ein ZIP mit Datenbank und allen Belegen, Dokumenten und Fotos unter `data/backups` an (gesperrt für den Webzugriff). Die letzten 14 bleiben erhalten (`backup_keep` in `config.php`). Unter *Einstellungen → Datensicherung* (nur Admin) lassen sich Sicherungen herunterladen oder sofort erstellen; im ZIP liegt eine Anleitung zur Wiederherstellung. `config.php` ist bewusst nicht enthalten – die bitte separat aufbewahren.
+**Datensicherung:** Der Cronjob legt einmal täglich ein ZIP mit Datenbank und allen Belegen, Dokumenten und Fotos unter `data/backups` an (gesperrt für den Webzugriff). Die letzten 14 bleiben erhalten (`backup_keep` in `config.php`). Unter *Einstellungen → Datensicherung* (nur Admin) lassen sich Sicherungen herunterladen oder sofort erstellen; im ZIP liegt eine Anleitung zur Wiederherstellung. `config.php` und `secret.key` (liegt im Ablageordner `data_dir` und entschlüsselt den Spritmonitor-Token) sind bewusst nicht enthalten – die bitte separat aufbewahren. Ohne `secret.key` muss nur der Spritmonitor-Token neu eingegeben werden.
 
 ### 6. Als App aufs Handy
 
@@ -149,4 +149,5 @@ php -S localhost:8000 index.php   # index.php als Router für die schönen Adres
 - Neue E-Mail-Adresse nur mit Passwort und nach Bestätigung per Link; die alte Adresse wird benachrichtigt
 - Erstes Konto nur mit `setup_key`; Links in E-Mails immer aus `base_url` (nie aus dem Host-Header)
 - API-Schlüssel wird nur gehasht gespeichert
+- Spritmonitor-Token verschlüsselt (AES-256-GCM); der Schlüssel `secret.key` entsteht im Ablageordner beim ersten Speichern eines Tokens
 - `config.php`, `data/`, `src/`, `pages/` per `.htaccess` gesperrt
